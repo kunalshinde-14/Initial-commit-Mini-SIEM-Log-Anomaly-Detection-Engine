@@ -4,7 +4,13 @@ A lightweight, local Security Information and Event Management (SIEM) and SOC tr
 
 ## Dashboard Preview
 
+**SOC Triage Console**
+
 ![Mini-SIEM Triage Dashboard](docs/dashboard.png)
+
+**Alert Evidence & Raw Log Drawer**
+
+![Mini-SIEM Evidence Drawer](docs/evidence-drawer.png)
 
 ---
 
