@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini-SIEM // SOC Triage Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #090d16;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #f8fafc;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card-surface {
+      background-color: #111827;
+      border: 1px solid rgba(51, 65, 85, 0.7);
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-pink-500/30 selection:text-white">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/90 pb-4">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-lg bg-[#111827] border border-emerald-500/40 flex items-center justify-center shadow-[0_0_15px_rgba(34,197,94,0.15)]">
+          <span class="h-2.5 w-2.5 rounded-full bg-[#22c55e] animate-pulse"></span>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            MINI-SIEM
+            <span class="text-[11px] font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/10 text-[#22c55e] border border-emerald-500/30">SOC Triage</span>
+          </h1>
+          <p class="text-xs text-slate-400">Real-time SSH &amp; Nginx Threat Detection Console</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#111827] hover:bg-slate-800 text-slate-200 border border-slate-700 transition">
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Upload Log
+          <input id="fileInput" type="file" accept=".log,.txt" class="hidden" />
+        </label>
+        <button id="ingestSampleBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-pink-600/20 hover:bg-pink-600/30 text-[#ec4899] border border-pink-500/40 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          Ingest Sample Logs
+        </button>
+        <button id="refreshBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#111827] hover:bg-slate-800 text-white border border-slate-700 transition">
+          <svg class="w-3.5 h-3.5 text-[#22c55e]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Banner -->
+    <div id="toast" class="hidden px-3.5 py-2 rounded-md text-xs font-medium border flex items-center justify-between"></div>
+
+    <!-- KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="card-surface rounded-lg p-3.5">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Alerts</div>
+        <div id="kpiTotal" class="mt-1 text-2xl font-bold text-white mono">0</div>
+      </div>
+      <div class="card-surface rounded-lg p-3.5">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Open Triage</div>
+        <div id="kpiOpen" class="mt-1 text-2xl font-bold text-[#ec4899] mono">0</div>
+      </div>
+      <div class="card-surface rounded-lg p-3.5">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Critical / High</div>
+        <div id="kpiCritHigh" class="mt-1 text-2xl font-bold text-[#ef4444] mono">0</div>
+      </div>
+      <div class="card-surface rounded-lg p-3.5">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Resolved (TP / FP)</div>
+        <div id="kpiResolved" class="mt-1 text-2xl font-bold text-[#22c55e] mono">0</div>
+      </div>
+    </section>
+
+    <!-- Filter Bar -->
+    <section class="card-surface rounded-lg p-3 flex flex-wrap items-center gap-3">
+      <div class="relative flex-1 min-w-[220px]">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="searchInput" type="text" placeholder="Filter by IP, rule, or summary..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+      </div>
+      <select id="severityFilter" class="px-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white focus:outline-none focus:border-emerald-500">
+        <option value="">All Severities</option>
+        <option value="CRITICAL">CRITICAL</option>
+        <option value="HIGH">HIGH</option>
+        <option value="MEDIUM">MEDIUM</option>
+        <option value="LOW">LOW</option>
+      </select>
+      <select id="statusFilter" class="px-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white focus:outline-none focus:border-emerald-500">
+        <option value="">All Statuses</option>
+        <option value="Open">Open</option>
+        <option value="True Positive">True Positive</option>
+        <option value="False Positive">False Positive</option>
+      </select>
+      <div id="resultCount" class="text-xs text-slate-400 ml-auto mono">0 alerts</div>
+    </section>
+
+    <!-- Alerts Table -->
+    <section class="card-surface rounded-lg overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 bg-[#090d16]/60 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-2.5 px-3 font-semibold">Severity</th>
+              <th class="py-2.5 px-3 font-semibold">Rule</th>
+              <th class="py-2.5 px-3 font-semibold">Source IP</th>
+              <th class="py-2.5 px-3 font-semibold text-right">Events</th>
+              <th class="py-2.5 px-3 font-semibold">Detected</th>
+              <th class="py-2.5 px-3 font-semibold">Summary</th>
+              <th class="py-2.5 px-3 font-semibold">Status</th>
+              <th class="py-2.5 px-3 font-semibold text-right">Triage</th>
+            </tr>
+          </thead>
+          <tbody id="alertsBody" class="divide-y divide-slate-800/80 text-xs"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="hidden py-12 text-center text-slate-400 text-xs">
+        No alerts match the current filters. Try clicking <span class="text-[#ec4899] font-medium">Ingest Sample Logs</span>.
+      </div>
+    </section>
+  </div>
+
+  <!-- Slide-Over Raw Log Drawer -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-40"></div>
+  <aside id="drawer" class="fixed top-0 right-0 h-full w-full max-w-xl bg-[#111827] border-l border-slate-700/80 shadow-2xl z-50 transform translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <div class="flex items-center gap-2">
+          <span id="drawerSeverity" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase"></span>
+          <h2 id="drawerRule" class="text-sm font-bold text-white"></h2>
+        </div>
+        <p id="drawerMeta" class="text-xs text-slate-400 mt-1 mono"></p>
+      </div>
+      <button id="closeDrawerBtn" class="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition" aria-label="Close drawer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="p-5 space-y-4 overflow-y-auto flex-1">
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-[#090d16] border border-slate-800 rounded p-2.5">
+          <div class="text-[10px] uppercase text-slate-400">Source IP</div>
+          <div id="drawerIp" class="text-xs font-semibold text-white mono mt-0.5"></div>
+        </div>
+        <div class="bg-[#090d16] border border-slate-800 rounded p-2.5">
+          <div class="text-[10px] uppercase text-slate-400">Abuse Score</div>
+          <div id="drawerAbuse" class="text-xs font-semibold text-white mono mt-0.5"></div>
+        </div>
+        <div class="bg-[#090d16] border border-slate-800 rounded p-2.5">
+          <div class="text-[10px] uppercase text-slate-400">Status</div>
+          <div id="drawerStatus" class="text-xs font-semibold mt-0.5"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Detection Summary</div>
+        <p id="drawerSummary" class="text-xs text-slate-200 bg-[#090d16] border border-slate-800 rounded p-3 leading-relaxed"></p>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Sample Raw Logs</span>
+          <button id="copyLogsBtn" class="text-[11px] text-[#22c55e] hover:underline">Copy logs</button>
+        </div>
+        <pre id="drawerLogs" class="bg-[#090d16] border border-slate-800 rounded p-3 text-[11px] text-emerald-300/90 mono overflow-x-auto whitespace-pre-wrap break-all leading-relaxed"></pre>
+      </div>
+    </div>
+
+    <div class="px-5 py-3.5 border-t border-slate-800 bg-[#090d16]/80 flex items-center justify-between gap-2">
+      <span class="text-xs text-slate-400">Quick Triage:</span>
+      <div class="flex items-center gap-2">
+        <button id="drawerTpBtn" class="px-3 py-1.5 rounded text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-[#22c55e] border border-emerald-500/40 transition">True Positive</button>
+        <button id="drawerFpBtn" class="px-3 py-1.5 rounded text-xs font-semibold bg-slate-700/40 hover:bg-slate-700/60 text-slate-200 border border-slate-600 transition">False Positive</button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    let allAlerts = [];
+    let activeAlertId = null;
+
+    const severityStyles = {
+      CRITICAL: "bg-[#ef4444]/15 text-[#ef4444] border border-[#ef4444]/40",
+      HIGH: "bg-[#ec4899]/15 text-[#ec4899] border border-[#ec4899]/40",
+      MEDIUM: "bg-amber-500/15 text-amber-400 border border-amber-500/40",
+      LOW: "bg-slate-700/50 text-slate-300 border border-slate-600"
+    };
+
+    const statusStyles = {
+      "Open": "bg-[#ec4899]/15 text-[#ec4899] border border-[#ec4899]/40",
+      "True Positive": "bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/40",
+      "False Positive": "bg-emerald-950/60 text-emerald-300 border border-emerald-700/50"
+    };
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.className = `px-3.5 py-2 rounded-md text-xs font-medium border flex items-center justify-between ${
+        isError
+          ? "bg-[#ef4444]/15 text-[#ef4444] border-[#ef4444]/40"
+          : "bg-[#22c55e]/15 text-[#22c55e] border-[#22c55e]/40"
+      }`;
+      setTimeout(() => toast.classList.add("hidden"), 3500);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatTime(iso) {
+      if (!iso) return "-";
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, {
+        month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+    }
+
+    function updateKPIs(alerts) {
+      document.getElementById("kpiTotal").textContent = alerts.length;
+      document.getElementById("kpiOpen").textContent = alerts.filter(a => a.status === "Open").length;
+      document.getElementById("kpiCritHigh").textContent = alerts.filter(a => a.severity === "CRITICAL" || a.severity === "HIGH").length;
+      document.getElementById("kpiResolved").textContent = alerts.filter(a => a.status !== "Open").length;
+    }
+
+    function getFilteredAlerts() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const sev = document.getElementById("severityFilter").value;
+      const st = document.getElementById("statusFilter").value;
+      return allAlerts.filter(a => {
+        if (sev && a.severity !== sev) return false;
+        if (st && a.status !== st) return false;
+        if (q) {
+          const hay = `${a.source_ip} ${a.rule_name} ${a.summary || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const filtered = getFilteredAlerts();
+      const tbody = document.getElementById("alertsBody");
+      const empty = document.getElementById("emptyState");
+      document.getElementById("resultCount").textContent = `${filtered.length} alert${filtered.length === 1 ? "" : "s"}`;
+
+      if (!filtered.length) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      tbody.innerHTML = filtered.map(a => `
+        <tr data-id="${a.id}" class="hover:bg-slate-800/40 cursor-pointer transition">
+          <td class="py-2.5 px-3 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${severityStyles[a.severity] || severityStyles.LOW}">${escapeHtml(a.severity)}</span>
+          </td>
+          <td class="py-2.5 px-3 font-medium text-white whitespace-nowrap">${escapeHtml(a.rule_name)}</td>
+          <td class="py-2.5 px-3 mono whitespace-nowrap">
+            <span class="text-slate-100">${escapeHtml(a.source_ip)}</span>
+            ${a.country && a.country !== "UNKNOWN" ? `<span class="ml-1 text-[10px] text-slate-400">(${escapeHtml(a.country)})</span>` : ""}
+          </td>
+          <td class="py-2.5 px-3 text-right mono text-slate-200">${a.event_count}</td>
+          <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap mono">${escapeHtml(formatTime(a.created_at))}</td>
+          <td class="py-2.5 px-3 text-slate-300 max-w-xs truncate" title="${escapeHtml(a.summary)}">${escapeHtml(a.summary)}</td>
+          <td class="py-2.5 px-3 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${statusStyles[a.status] || statusStyles.Open}">${escapeHtml(a.status)}</span>
+          </td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" onclick="event.stopPropagation()">
+            <button onclick="triageAlert(${a.id}, 'True Positive')" class="px-2 py-1 rounded text-[11px] font-medium bg-emerald-500/15 hover:bg-emerald-500/30 text-[#22c55e] border border-emerald-500/30 transition">TP</button>
+            <button onclick="triageAlert(${a.id}, 'False Positive')" class="px-2 py-1 rounded text-[11px] font-medium bg-slate-700/40 hover:bg-slate-700/70 text-slate-300 border border-slate-600 transition">FP</button>
+          </td>
+        </tr>
+      `).join("");
+
+      tbody.querySelectorAll("tr[data-id]").forEach(row => {
+        row.addEventListener("click", () => openDrawer(Number(row.dataset.id)));
+      });
+    }
+
+    function openDrawer(id) {
+      const alert = allAlerts.find(a => a.id === id);
+      if (!alert) return;
+      activeAlertId = id;
+
+      const sevEl = document.getElementById("drawerSeverity");
+      sevEl.textContent = alert.severity;
+      sevEl.className = `px-2 py-0.5 rounded text-[10px] font-bold uppercase ${severityStyles[alert.severity] || severityStyles.LOW}`;
+
+      document.getElementById("drawerRule").textContent = alert.rule_name;
+      document.getElementById("drawerMeta").textContent = `Alert #${alert.id} • ${formatTime(alert.created_at)} • ${alert.event_count} events`;
+      document.getElementById("drawerIp").textContent = `${alert.source_ip}${alert.country ? ` (${alert.country})` : ""}`;
+      document.getElementById("drawerAbuse").textContent = `${alert.abuse_score ?? 0}%`;
+
+      const statusEl = document.getElementById("drawerStatus");
+      statusEl.textContent = alert.status;
+      statusEl.className = `text-xs font-semibold mt-0.5 ${alert.status === "Open" ? "text-[#ec4899]" : "text-[#22c55e]"}`;
+
+      document.getElementById("drawerSummary").textContent = alert.summary || "No summary available.";
+      const logs = Array.isArray(alert.sample_logs) ? alert.sample_logs : [];
+      document.getElementById("drawerLogs").textContent = logs.length ? logs.join("\n") : "No sample logs recorded.";
+
+      document.getElementById("drawerBackdrop").classList.remove("hidden");
+      document.getElementById("drawer").classList.remove("translate-x-full");
+    }
+
+    function closeDrawer() {
+      activeAlertId = null;
+      document.getElementById("drawerBackdrop").classList.add("hidden");
+      document.getElementById("drawer").classList.add("translate-x-full");
+    }
+
+    async function fetchAlerts() {
+      try {
+        const res = await fetch("/alerts");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        allAlerts = await res.json();
+        updateKPIs(allAlerts);
+        renderTable();
+        if (activeAlertId !== null) openDrawer(activeAlertId);
+      } catch (err) {
+        showToast(`Failed to load alerts: ${err.message}`, true);
+      }
+    }
+
+    async function triageAlert(id, status) {
+      try {
+        const res = await fetch(`/alerts/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const updated = await res.json();
+        const idx = allAlerts.findIndex(a => a.id === id);
+        if (idx !== -1) allAlerts[idx] = updated;
+        updateKPIs(allAlerts);
+        renderTable();
+        if (activeAlertId === id) openDrawer(id);
+        showToast(`Alert #${id} marked as ${status}`);
+      } catch (err) {
+        showToast(`Triage update failed: ${err.message}`, true);
+      }
+    }
+
+    async function ingestSamples() {
+      try {
+        const res = await fetch("/ingest", { method: "POST" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        showToast(`Ingested ${data.ingested} log lines • ${data.alerts_created} new alert(s)`);
+        await fetchAlerts();
+      } catch (err) {
+        showToast(`Ingestion failed: ${err.message}`, true);
+      }
+    }
+
+    document.getElementById("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const form = new FormData();
+      form.append("file", file);
+      try {
+        const res = await fetch("/ingest", { method: "POST", body: form });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        showToast(`Uploaded ${file.name}: ${data.ingested} logs, ${data.alerts_created} new alert(s)`);
+        await fetchAlerts();
+      } catch (err) {
+        showToast(`Upload failed: ${err.message}`, true);
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    document.getElementById("ingestSampleBtn").addEventListener("click", ingestSamples);
+    document.getElementById("refreshBtn").addEventListener("click", fetchAlerts);
+    document.getElementById("searchInput").addEventListener("input", renderTable);
+    document.getElementById("severityFilter").addEventListener("change", renderTable);
+    document.getElementById("statusFilter").addEventListener("change", renderTable);
+    document.getElementById("closeDrawerBtn").addEventListener("click", closeDrawer);
+    document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
+    document.getElementById("drawerTpBtn").addEventListener("click", () => activeAlertId && triageAlert(activeAlertId, "True Positive"));
+    document.getElementById("drawerFpBtn").addEventListener("click", () => activeAlertId && triageAlert(activeAlertId, "False Positive"));
+    document.getElementById("copyLogsBtn").addEventListener("click", async () => {
+      const text = document.getElementById("drawerLogs").textContent;
+      await navigator.clipboard.writeText(text);
+      showToast("Sample logs copied to clipboard");
+    });
+
+    fetchAlerts();
+  </script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+Nov 26 09:01:12 prod-web-01 sshd[1021]: Accepted publickey for deploy from 10.0.1.15 port 49152 ssh2
+Nov 26 09:03:45 prod-web-01 sshd[1029]: Accepted publickey for deploy from 10.0.1.15 port 49188 ssh2
+Nov 26 09:08:19 prod-web-01 sshd[1044]: Accepted password for devops from 10.0.2.20 port 50112 ssh2
+Nov 26 09:12:04 prod-web-01 sshd[1058]: Accepted publickey for backup from 10.0.1.30 port 51004 ssh2
+Nov 26 09:15:33 prod-web-01 sshd[1071]: Accepted publickey for deploy from 10.0.1.15 port 51290 ssh2
+Nov 26 09:19:47 prod-web-01 sshd[1085]: Accepted password for ubuntu from 192.168.1.50 port 52011 ssh2
+Nov 26 09:24:11 prod-web-01 sshd[1099]: Accepted publickey for ci-runner from 10.0.3.12 port 52400 ssh2
+Nov 26 09:28:55 prod-web-01 sshd[1112]: Accepted publickey for monitoring from 10.0.1.40 port 53118 ssh2
+Nov 26 09:33:10 prod-web-01 sshd[1126]: Accepted password for devops from 10.0.2.20 port 53402 ssh2
+Nov 26 09:37:29 prod-web-01 sshd[1140]: Accepted publickey for deploy from 10.0.1.15 port 54019 ssh2
+Nov 26 09:41:02 prod-web-01 sshd[1155]: Accepted publickey for backup from 10.0.1.30 port 54321 ssh2
+Nov 26 09:45:18 prod-web-01 sshd[1168]: Accepted publickey for ci-runner from 10.0.3.12 port 54890 ssh2
+Nov 26 09:49:44 prod-web-01 sshd[1181]: Accepted password for alice from 192.168.1.75 port 55102 ssh2
+Nov 26 09:53:27 prod-web-01 sshd[1194]: Accepted publickey for deploy from 10.0.1.15 port 55411 ssh2
+Nov 26 09:57:09 prod-web-01 sshd[1207]: Accepted publickey for monitoring from 10.0.1.40 port 55876 ssh2
+Nov 26 10:02:14 prod-web-01 sshd[1220]: Accepted password for bob from 192.168.1.82 port 56120 ssh2
+Nov 26 10:06:38 prod-web-01 sshd[1234]: Accepted publickey for deploy from 10.0.1.15 port 56432 ssh2
+Nov 26 10:11:51 prod-web-01 sshd[1249]: Accepted publickey for backup from 10.0.1.30 port 56789 ssh2
+Nov 26 10:15:03 prod-web-01 sshd[1261]: Failed password for alice from 192.168.1.75 port 57011 ssh2
+Nov 26 10:15:19 prod-web-01 sshd[1261]: Accepted password for alice from 192.168.1.75 port 57012 ssh2
+Nov 26 10:20:42 prod-web-01 sshd[1278]: Accepted publickey for ci-runner from 10.0.3.12 port 57345 ssh2
+Nov 26 10:24:17 prod-web-01 sshd[1290]: Accepted publickey for devops from 10.0.2.20 port 57688 ssh2
+Nov 26 10:29:05 prod-web-01 sshd[1305]: Accepted publickey for deploy from 10.0.1.15 port 58001 ssh2
+Nov 26 10:33:49 prod-web-01 sshd[1319]: Accepted publickey for monitoring from 10.0.1.40 port 58320 ssh2
+Nov 26 10:38:22 prod-web-01 sshd[1332]: Accepted password for ubuntu from 192.168.1.50 port 58654 ssh2
+Nov 26 10:42:56 prod-web-01 sshd[1346]: Accepted publickey for backup from 10.0.1.30 port 58990 ssh2
+Nov 26 10:47:13 prod-web-01 sshd[1360]: Accepted publickey for deploy from 10.0.1.15 port 59211 ssh2
+Nov 26 10:51:40 prod-web-01 sshd[1374]: Accepted publickey for ci-runner from 10.0.3.12 port 59540 ssh2
+Nov 26 10:55:28 prod-web-01 sshd[1388]: Accepted password for bob from 192.168.1.82 port 59876 ssh2
+Nov 26 10:59:11 prod-web-01 sshd[1401]: Accepted publickey for devops from 10.0.2.20 port 60123 ssh2
+Nov 26 11:05:01 prod-web-01 sshd[1415]: Failed password for root from 185.220.101.34 port 41001 ssh2
+Nov 26 11:05:05 prod-web-01 sshd[1417]: Failed password for root from 185.220.101.34 port 41002 ssh2
+Nov 26 11:05:09 prod-web-01 sshd[1419]: Failed password for root from 185.220.101.34 port 41003 ssh2
+Nov 26 11:05:14 prod-web-01 sshd[1421]: Failed password for root from 185.220.101.34 port 41004 ssh2
+Nov 26 11:05:18 prod-web-01 sshd[1423]: Failed password for root from 185.220.101.34 port 41005 ssh2
+Nov 26 11:05:22 prod-web-01 sshd[1425]: Failed password for root from 185.220.101.34 port 41006 ssh2
+Nov 26 11:05:27 prod-web-01 sshd[1427]: Failed password for root from 185.220.101.34 port 41007 ssh2
+Nov 26 11:05:31 prod-web-01 sshd[1429]: Failed password for root from 185.220.101.34 port 41008 ssh2
+Nov 26 11:05:36 prod-web-01 sshd[1431]: Failed password for root from 185.220.101.34 port 41009 ssh2
+Nov 26 11:05:40 prod-web-01 sshd[1433]: Failed password for root from 185.220.101.34 port 41010 ssh2
+Nov 26 11:12:03 prod-web-01 sshd[1450]: Accepted publickey for deploy from 10.0.1.15 port 60450 ssh2
+Nov 26 11:16:45 prod-web-01 sshd[1462]: Accepted publickey for monitoring from 10.0.1.40 port 60781 ssh2
+Nov 26 11:20:10 prod-web-01 sshd[1475]: Failed password for invalid user admin from 45.155.205.92 port 51201 ssh2
+Nov 26 11:20:18 prod-web-01 sshd[1477]: Failed password for invalid user oracle from 45.155.205.92 port 51202 ssh2
+Nov 26 11:20:25 prod-web-01 sshd[1479]: Failed password for invalid user postgres from 45.155.205.92 port 51203 ssh2
+Nov 26 11:20:33 prod-web-01 sshd[1481]: Failed password for invalid user test from 45.155.205.92 port 51204 ssh2
+Nov 26 11:20:41 prod-web-01 sshd[1483]: Failed password for ubuntu from 45.155.205.92 port 51205 ssh2
+Nov 26 11:20:49 prod-web-01 sshd[1485]: Failed password for invalid user git from 45.155.205.92 port 51206 ssh2
+Nov 26 11:25:12 prod-web-01 sshd[1501]: Accepted publickey for backup from 10.0.1.30 port 61002 ssh2
+Nov 26 11:29:38 prod-web-01 sshd[1514]: Accepted publickey for ci-runner from 10.0.3.12 port 61340 ssh2
+Nov 26 11:34:05 prod-web-01 sshd[1528]: Accepted password for devops from 10.0.2.20 port 61677 ssh2
+Nov 26 11:38:50 prod-web-01 sshd[1541]: Accepted publickey for deploy from 10.0.1.15 port 61990 ssh2
+Nov 26 11:43:19 prod-web-01 sshd[1555]: Accepted publickey for monitoring from 10.0.1.40 port 62211 ssh2
+Nov 26 11:47:44 prod-web-01 sshd[1569]: Accepted password for alice from 192.168.1.75 port 62543 ssh2
+Nov 26 11:52:08 prod-web-01 sshd[1582]: Accepted publickey for deploy from 10.0.1.15 port 62888 ssh2
+Nov 26 11:56:31 prod-web-01 sshd[1595]: Accepted publickey for backup from 10.0.1.30 port 63104 ssh2
