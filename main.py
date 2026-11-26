@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 import json
+import random
 from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
@@ -112,6 +114,71 @@ async def ingest_logs(
 
     new_alerts = run_detection(DB_PATH)
     return {
+        "ingested": ingested_count,
+        "alerts_created": len(new_alerts),
+        "alerts": new_alerts,
+    }
+
+
+def _build_simulated_burst() -> tuple[str, str, list[str]]:
+    now = datetime.now(timezone.utc)
+    octet = random.randint(20, 240)
+    scenario = random.choice(["ssh_brute_force", "credential_stuffing", "sql_injection", "directory_traversal"])
+
+    if scenario == "ssh_brute_force":
+        ip = f"185.220.101.{octet}"
+        lines = [
+            f"{(now - timedelta(seconds=30 - i * 3)).strftime('%b %d %H:%M:%S')} prod-web-01 sshd[{4200 + i}]: "
+            f"Failed password for root from {ip} port {51000 + i} ssh2"
+            for i in range(10)
+        ]
+        return "SSH Brute Force", "ssh", lines
+
+    if scenario == "credential_stuffing":
+        ip = f"45.155.205.{octet}"
+        users = ["admin", "deploy", "postgres", "ubuntu", "git", "oracle"]
+        lines = [
+            f"{(now - timedelta(seconds=24 - i * 4)).strftime('%b %d %H:%M:%S')} prod-web-01 sshd[{4300 + i}]: "
+            f"Failed password for invalid user {user} from {ip} port {52000 + i} ssh2"
+            for i, user in enumerate(users)
+        ]
+        return "Credential Stuffing", "ssh", lines
+
+    if scenario == "sql_injection":
+        ip = f"91.240.118.{octet}"
+        payloads = [
+            "/api/v1/users?id=1%27%20OR%201=1--",
+            "/login?user=admin%27%20UNION%20SELECT%20null,password%20FROM%20users--",
+        ]
+        lines = [
+            f'{ip} - - [{(now - timedelta(seconds=6 - i * 3)).strftime("%d/%b/%Y:%H:%M:%S +0000")}] '
+            f'"GET {path} HTTP/1.1" 403 512 "-" "sqlmap/1.7.2"'
+            for i, path in enumerate(payloads)
+        ]
+        return "SQL Injection", "nginx", lines
+
+    ip = f"193.142.146.{octet}"
+    payloads = [
+        "/static/../../../../etc/passwd",
+        "/download?file=%2e%2e%2f%2e%2e%2fetc%2fshadow",
+    ]
+    lines = [
+        f'{ip} - - [{(now - timedelta(seconds=6 - i * 3)).strftime("%d/%b/%Y:%H:%M:%S +0000")}] '
+        f'"GET {path} HTTP/1.1" 404 384 "-" "curl/8.4.0"'
+        for i, path in enumerate(payloads)
+    ]
+    return "Directory Traversal", "nginx", lines
+
+
+@app.post("/simulate")
+def simulate_attack():
+    init_db(DB_PATH)
+    attack_label, source_type, lines = _build_simulated_burst()
+    records = _parse_lines(lines, source_type)
+    ingested_count = insert_normalized_logs(records, db_path=DB_PATH, clear_existing=False)
+    new_alerts = run_detection(DB_PATH)
+    return {
+        "attack_type": attack_label,
         "ingested": ingested_count,
         "alerts_created": len(new_alerts),
         "alerts": new_alerts,

@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mini-SIEM // SOC Triage Console</title>
+  <title>MINI-SIEM // SOC Threat Console</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <style>
     body {
       background-color: #090d16;
@@ -15,10 +16,35 @@
     }
     .card-surface {
       background-color: #111827;
-      border: 1px solid rgba(51, 65, 85, 0.7);
+      border: 1px solid rgba(51, 65, 85, 0.72);
+      box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.75);
     }
     .mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes slideInPulse {
+      0% {
+        opacity: 0;
+        transform: translateY(-10px);
+        background-color: rgba(236, 72, 153, 0.28);
+        box-shadow: inset 0 0 0 1px rgba(236, 72, 153, 0.7);
+      }
+      45% {
+        opacity: 1;
+        transform: translateY(0);
+        background-color: rgba(236, 72, 153, 0.22);
+        box-shadow: inset 0 0 0 1px rgba(236, 72, 153, 0.55);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0);
+        background-color: transparent;
+        box-shadow: none;
+      }
+    }
+    .row-new-pulse {
+      animation: slideInPulse 2.4s ease-out forwards;
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #090d16; }
@@ -26,31 +52,40 @@
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-pink-500/30 selection:text-white">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
-    <!-- Top Header -->
-    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/90 pb-4">
-      <div class="flex items-center gap-3">
-        <div class="h-9 w-9 rounded-lg bg-[#111827] border border-emerald-500/40 flex items-center justify-center shadow-[0_0_15px_rgba(34,197,94,0.15)]">
-          <span class="h-2.5 w-2.5 rounded-full bg-[#22c55e] animate-pulse"></span>
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 space-y-4">
+    <!-- Command-Center Header -->
+    <header class="relative flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/90 pb-4">
+      <div class="relative flex items-center gap-3.5">
+        <div class="pointer-events-none absolute -left-3 -top-2 h-14 w-48 rounded-full bg-gradient-to-r from-[#22c55e]/20 via-[#ec4899]/15 to-transparent blur-xl"></div>
+        <div class="relative h-10 w-10 rounded-lg bg-[#111827] border border-emerald-500/40 flex items-center justify-center shadow-[0_0_20px_rgba(34,197,94,0.2)]">
+          <span class="h-2.5 w-2.5 rounded-full bg-[#22c55e] animate-pulse shadow-[0_0_10px_#22c55e]"></span>
         </div>
-        <div>
-          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
-            MINI-SIEM
-            <span class="text-[11px] font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/10 text-[#22c55e] border border-emerald-500/30">SOC Triage</span>
-          </h1>
-          <p class="text-xs text-slate-400">Real-time SSH &amp; Nginx Threat Detection Console</p>
+        <div class="relative">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="text-lg font-bold tracking-tight text-white">MINI-SIEM</h1>
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#22c55e]/10 text-[#22c55e] border border-[#22c55e]/35 shadow-[0_0_12px_rgba(34,197,94,0.18)]">
+              <span class="h-1.5 w-1.5 rounded-full bg-[#22c55e] animate-ping"></span>
+              SENSOR LIVE
+            </span>
+            <span id="utcClock" class="text-[11px] text-slate-300 bg-[#111827] border border-slate-700/80 px-2 py-0.5 rounded mono">--:--:-- UTC</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Command-Center SOC Threat Console &bull; SSH &amp; Nginx Telemetry</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
         <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#111827] hover:bg-slate-800 text-slate-200 border border-slate-700 transition">
           <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
           Upload Log
           <input id="fileInput" type="file" accept=".log,.txt" class="hidden" />
         </label>
-        <button id="ingestSampleBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-pink-600/20 hover:bg-pink-600/30 text-[#ec4899] border border-pink-500/40 transition">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <button id="ingestSampleBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#111827] hover:bg-slate-800 text-slate-200 border border-slate-700 transition">
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
           Ingest Sample Logs
+        </button>
+        <button id="simulateBtn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold bg-[#ec4899]/20 hover:bg-[#ec4899]/30 text-[#ec4899] border border-[#ec4899]/50 shadow-[0_0_16px_rgba(236,72,153,0.3)] hover:shadow-[0_0_22px_rgba(236,72,153,0.45)] transition">
+          <span>&#9889;</span>
+          <span id="simulateBtnLabel">Simulate Attack</span>
         </button>
         <button id="refreshBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#111827] hover:bg-slate-800 text-white border border-slate-700 transition">
           <svg class="w-3.5 h-3.5 text-[#22c55e]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
@@ -62,23 +97,85 @@
     <!-- Toast Banner -->
     <div id="toast" class="hidden px-3.5 py-2 rounded-md text-xs font-medium border flex items-center justify-between"></div>
 
-    <!-- KPI Strip -->
+    <!-- Upgraded KPI Strip -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="card-surface rounded-lg p-3.5">
-        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Alerts</div>
-        <div id="kpiTotal" class="mt-1 text-2xl font-bold text-white mono">0</div>
+      <div class="card-surface rounded-lg p-3.5 border-t-2 border-t-slate-400/70">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Alerts</span>
+          <span class="text-[10px] text-slate-500 mono">ALL RULES</span>
+        </div>
+        <div id="kpiTotal" class="mt-1.5 text-2xl font-bold text-white mono">0</div>
+        <div id="kpiTotalSub" class="mt-1 text-[11px] text-slate-400 mono">0 raw events correlated</div>
       </div>
-      <div class="card-surface rounded-lg p-3.5">
-        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Open Triage</div>
-        <div id="kpiOpen" class="mt-1 text-2xl font-bold text-[#ec4899] mono">0</div>
+
+      <div class="card-surface rounded-lg p-3.5 border-t-2 border-t-[#ec4899] shadow-[0_-4px_18px_-8px_rgba(236,72,153,0.45)]">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Open Triage</span>
+          <span class="text-[10px] text-[#ec4899] mono">QUEUE</span>
+        </div>
+        <div id="kpiOpen" class="mt-1.5 text-2xl font-bold text-[#ec4899] mono">0</div>
+        <div id="kpiOpenSub" class="mt-1 text-[11px] text-slate-400 mono">Awaiting analyst action</div>
       </div>
-      <div class="card-surface rounded-lg p-3.5">
-        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Critical / High</div>
-        <div id="kpiCritHigh" class="mt-1 text-2xl font-bold text-[#ef4444] mono">0</div>
+
+      <div class="card-surface rounded-lg p-3.5 border-t-2 border-t-[#ef4444] shadow-[0_-4px_18px_-8px_rgba(239,68,68,0.45)]">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Critical / High</span>
+          <span class="text-[10px] text-[#ef4444] mono">PRIORITY</span>
+        </div>
+        <div id="kpiCritHigh" class="mt-1.5 text-2xl font-bold text-[#ef4444] mono">0</div>
+        <div id="kpiCritHighSub" class="mt-1 text-[11px] text-slate-400 mono">+0% vs baseline</div>
       </div>
-      <div class="card-surface rounded-lg p-3.5">
-        <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Resolved (TP / FP)</div>
-        <div id="kpiResolved" class="mt-1 text-2xl font-bold text-[#22c55e] mono">0</div>
+
+      <div class="card-surface rounded-lg p-3.5 border-t-2 border-t-[#22c55e] shadow-[0_-4px_18px_-8px_rgba(34,197,94,0.45)]">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Resolved (TP / FP)</span>
+          <span class="text-[10px] text-[#22c55e] mono">INTEL</span>
+        </div>
+        <div id="kpiResolved" class="mt-1.5 text-2xl font-bold text-[#22c55e] mono">0</div>
+        <div class="mt-1 text-[11px] text-[#22c55e]/90 mono">AbuseIPDB v2 Active</div>
+      </div>
+    </section>
+
+    <!-- 3-Column Tactical Telemetry Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <!-- Col 1: Event & Alert Timeline (50%) -->
+      <div class="card-surface rounded-lg p-3.5 lg:col-span-6 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Event &amp; Alert Timeline</h2>
+            <p class="text-[11px] text-slate-400">Correlated event volume vs. triggered alerts</p>
+          </div>
+          <div class="flex items-center gap-3 text-[10px] mono text-slate-300">
+            <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-[#22c55e]"></span>Events</span>
+            <span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-[#ec4899]"></span>Alerts</span>
+          </div>
+        </div>
+        <div class="relative h-44 w-full">
+          <canvas id="timelineChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Col 2: Attack Vector Donut Chart (25%) -->
+      <div class="card-surface rounded-lg p-3.5 lg:col-span-3 flex flex-col">
+        <div class="mb-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Attack Vectors</h2>
+          <p class="text-[11px] text-slate-400">Rule distribution</p>
+        </div>
+        <div class="relative h-44 w-full flex items-center justify-center">
+          <canvas id="vectorChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Col 3: Top Threat Sources (25%) -->
+      <div class="card-surface rounded-lg p-3.5 lg:col-span-3 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Top Threat Sources</h2>
+            <p class="text-[11px] text-slate-400">Flagged IPs &amp; Abuse Score</p>
+          </div>
+          <span class="text-[10px] text-slate-400 mono">MAX 5</span>
+        </div>
+        <div id="topSourcesList" class="space-y-2.5 overflow-y-auto max-h-44 pr-1"></div>
       </div>
     </section>
 
@@ -86,16 +183,16 @@
     <section class="card-surface rounded-lg p-3 flex flex-wrap items-center gap-3">
       <div class="relative flex-1 min-w-[220px]">
         <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        <input id="searchInput" type="text" placeholder="Filter by IP, rule, or summary..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+        <input id="searchInput" type="text" placeholder="Filter by IP, rule, MITRE ID, or summary..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white placeholder-slate-500 focus:outline-none focus:border-[#22c55e]" />
       </div>
-      <select id="severityFilter" class="px-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white focus:outline-none focus:border-emerald-500">
+      <select id="severityFilter" class="px-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white focus:outline-none focus:border-[#22c55e]">
         <option value="">All Severities</option>
         <option value="CRITICAL">CRITICAL</option>
         <option value="HIGH">HIGH</option>
         <option value="MEDIUM">MEDIUM</option>
         <option value="LOW">LOW</option>
       </select>
-      <select id="statusFilter" class="px-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white focus:outline-none focus:border-emerald-500">
+      <select id="statusFilter" class="px-3 py-1.5 text-xs bg-[#090d16] border border-slate-700 rounded-md text-white focus:outline-none focus:border-[#22c55e]">
         <option value="">All Statuses</option>
         <option value="Open">Open</option>
         <option value="True Positive">True Positive</option>
@@ -104,39 +201,40 @@
       <div id="resultCount" class="text-xs text-slate-400 ml-auto mono">0 alerts</div>
     </section>
 
-    <!-- Alerts Table -->
+    <!-- MITRE ATT&CK & Threat Score Table -->
     <section class="card-surface rounded-lg overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
-            <tr class="border-b border-slate-800 bg-[#090d16]/60 text-[11px] uppercase tracking-wider text-slate-400">
-              <th class="py-2.5 px-3 font-semibold">Severity</th>
-              <th class="py-2.5 px-3 font-semibold">Rule</th>
-              <th class="py-2.5 px-3 font-semibold">Source IP</th>
-              <th class="py-2.5 px-3 font-semibold text-right">Events</th>
-              <th class="py-2.5 px-3 font-semibold">Detected</th>
-              <th class="py-2.5 px-3 font-semibold">Summary</th>
-              <th class="py-2.5 px-3 font-semibold">Status</th>
-              <th class="py-2.5 px-3 font-semibold text-right">Triage</th>
+            <tr class="border-b border-slate-800 bg-[#090d16]/70 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-2.5 px-2.5 font-semibold">Severity</th>
+              <th class="py-2.5 px-2.5 font-semibold">Rule / MITRE ATT&amp;CK</th>
+              <th class="py-2.5 px-2.5 font-semibold">Source IP &amp; Abuse Score</th>
+              <th class="py-2.5 px-2.5 font-semibold text-right">Events</th>
+              <th class="py-2.5 px-2.5 font-semibold">Detected</th>
+              <th class="py-2.5 px-2.5 font-semibold">Summary</th>
+              <th class="py-2.5 px-2.5 font-semibold">Status</th>
+              <th class="py-2.5 px-2.5 font-semibold text-right">Triage</th>
             </tr>
           </thead>
           <tbody id="alertsBody" class="divide-y divide-slate-800/80 text-xs"></tbody>
         </table>
       </div>
       <div id="emptyState" class="hidden py-12 text-center text-slate-400 text-xs">
-        No alerts match the current filters. Try clicking <span class="text-[#ec4899] font-medium">Ingest Sample Logs</span>.
+        No alerts match the current filters. Try clicking <span class="text-[#ec4899] font-medium">&#9889; Simulate Attack</span> or <span class="text-slate-200 font-medium">Ingest Sample Logs</span>.
       </div>
     </section>
   </div>
 
-  <!-- Slide-Over Raw Log Drawer -->
-  <div id="drawerBackdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-40"></div>
+  <!-- Slide-Over SOAR Response Drawer -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs z-40"></div>
   <aside id="drawer" class="fixed top-0 right-0 h-full w-full max-w-xl bg-[#111827] border-l border-slate-700/80 shadow-2xl z-50 transform translate-x-full transition-transform duration-200 flex flex-col">
     <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span id="drawerSeverity" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase"></span>
           <h2 id="drawerRule" class="text-sm font-bold text-white"></h2>
+          <span id="drawerMitreBadge" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-200 border border-slate-600/80 mono"></span>
         </div>
         <p id="drawerMeta" class="text-xs text-slate-400 mt-1 mono"></p>
       </div>
@@ -161,6 +259,15 @@
         </div>
       </div>
 
+      <!-- 1-Click Firewall Block Rule -->
+      <div class="bg-[#090d16] border border-slate-800 rounded p-3">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">SOAR // 1-Click Firewall Block Rule</span>
+          <button id="copyBlockRuleBtn" class="text-[11px] font-medium text-[#ec4899] hover:underline">Copy iptables rule</button>
+        </div>
+        <code id="drawerBlockRule" class="block text-[11px] text-[#22c55e] mono bg-[#111827] border border-slate-800 rounded px-2.5 py-2 select-all"></code>
+      </div>
+
       <div>
         <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Detection Summary</div>
         <p id="drawerSummary" class="text-xs text-slate-200 bg-[#090d16] border border-slate-800 rounded p-3 leading-relaxed"></p>
@@ -172,6 +279,15 @@
           <button id="copyLogsBtn" class="text-[11px] text-[#22c55e] hover:underline">Copy logs</button>
         </div>
         <pre id="drawerLogs" class="bg-[#090d16] border border-slate-800 rounded p-3 text-[11px] text-emerald-300/90 mono overflow-x-auto whitespace-pre-wrap break-all leading-relaxed"></pre>
+      </div>
+
+      <!-- Persistent Analyst Triage Notes -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="drawerNotes" class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Analyst Triage Notes</label>
+          <span id="notesSavedBadge" class="text-[10px] text-[#22c55e] mono opacity-0 transition-opacity">Saved locally</span>
+        </div>
+        <textarea id="drawerNotes" rows="3" placeholder="Record containment actions, IOCs, or escalation notes..." class="w-full bg-[#090d16] border border-slate-800 rounded p-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-[#22c55e]"></textarea>
       </div>
     </div>
 
@@ -187,6 +303,16 @@
   <script>
     let allAlerts = [];
     let activeAlertId = null;
+    let highlightedAlertIds = new Set();
+    let timelineChartInstance = null;
+    let vectorChartInstance = null;
+
+    const MITRE_MAP = {
+      "SSH Brute Force": { id: "T1110", name: "Brute Force", tactic: "Credential Access" },
+      "Credential Stuffing": { id: "T1110.004", name: "Brute Force: Credential Stuffing", tactic: "Credential Access" },
+      "SQL Injection": { id: "T1190", name: "Exploit Public-Facing App", tactic: "Initial Access" },
+      "Directory Traversal": { id: "T1083", name: "File & Directory Discovery", tactic: "Discovery" }
+    };
 
     const severityStyles = {
       CRITICAL: "bg-[#ef4444]/15 text-[#ef4444] border border-[#ef4444]/40",
@@ -201,6 +327,14 @@
       "False Positive": "bg-emerald-950/60 text-emerald-300 border border-emerald-700/50"
     };
 
+    function updateUtcClock() {
+      const now = new Date();
+      const hh = String(now.getUTCHours()).padStart(2, "0");
+      const mm = String(now.getUTCMinutes()).padStart(2, "0");
+      const ss = String(now.getUTCSeconds()).padStart(2, "0");
+      document.getElementById("utcClock").textContent = `${hh}:${mm}:${ss} UTC`;
+    }
+
     function showToast(msg, isError = false) {
       const toast = document.getElementById("toast");
       toast.textContent = msg;
@@ -209,7 +343,7 @@
           ? "bg-[#ef4444]/15 text-[#ef4444] border-[#ef4444]/40"
           : "bg-[#22c55e]/15 text-[#22c55e] border-[#22c55e]/40"
       }`;
-      setTimeout(() => toast.classList.add("hidden"), 3500);
+      setTimeout(() => toast.classList.add("hidden"), 3800);
     }
 
     function escapeHtml(str) {
@@ -228,11 +362,193 @@
       });
     }
 
+    function getMitreInfo(ruleName) {
+      return MITRE_MAP[ruleName] || { id: "T1000", name: "Suspicious Activity", tactic: "Detection" };
+    }
+
+    function getAbuseBarColor(score) {
+      if (score >= 75) return "bg-[#ef4444]";
+      if (score >= 40) return "bg-[#ec4899]";
+      if (score > 0) return "bg-amber-400";
+      return "bg-[#22c55e]";
+    }
+
     function updateKPIs(alerts) {
+      const totalEvents = alerts.reduce((acc, a) => acc + (Number(a.event_count) || 0), 0);
+      const openCount = alerts.filter(a => a.status === "Open").length;
+      const critHighCount = alerts.filter(a => a.severity === "CRITICAL" || a.severity === "HIGH").length;
+      const resolvedCount = alerts.filter(a => a.status !== "Open").length;
+      const critPct = alerts.length ? Math.round((critHighCount / alerts.length) * 100) : 0;
+
       document.getElementById("kpiTotal").textContent = alerts.length;
-      document.getElementById("kpiOpen").textContent = alerts.filter(a => a.status === "Open").length;
-      document.getElementById("kpiCritHigh").textContent = alerts.filter(a => a.severity === "CRITICAL" || a.severity === "HIGH").length;
-      document.getElementById("kpiResolved").textContent = alerts.filter(a => a.status !== "Open").length;
+      document.getElementById("kpiTotalSub").textContent = `${totalEvents} raw events correlated`;
+      document.getElementById("kpiOpen").textContent = openCount;
+      document.getElementById("kpiOpenSub").textContent = openCount ? "Awaiting analyst triage" : "All queues clear";
+      document.getElementById("kpiCritHigh").textContent = critHighCount;
+      document.getElementById("kpiCritHighSub").textContent = `${critPct}% of active detections`;
+      document.getElementById("kpiResolved").textContent = resolvedCount;
+    }
+
+    function renderTelemetry(alerts) {
+      renderTimelineChart(alerts);
+      renderVectorChart(alerts);
+      renderTopSources(alerts);
+    }
+
+    function renderTimelineChart(alerts) {
+      const ctx = document.getElementById("timelineChart").getContext("2d");
+      const sorted = [...alerts].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      const buckets = new Map();
+
+      for (const a of sorted) {
+        const d = new Date(a.created_at);
+        const label = Number.isNaN(d.getTime())
+          ? String(a.created_at).slice(11, 16)
+          : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+        if (!buckets.has(label)) buckets.set(label, { events: 0, alerts: 0 });
+        const entry = buckets.get(label);
+        entry.events += Number(a.event_count) || 1;
+        entry.alerts += 1;
+      }
+
+      const labels = buckets.size ? Array.from(buckets.keys()) : ["00:00"];
+      const eventData = buckets.size ? Array.from(buckets.values()).map(v => v.events) : [0];
+      const alertData = buckets.size ? Array.from(buckets.values()).map(v => v.alerts) : [0];
+
+      const greenGrad = ctx.createLinearGradient(0, 0, 0, 170);
+      greenGrad.addColorStop(0, "rgba(34, 197, 94, 0.35)");
+      greenGrad.addColorStop(1, "rgba(34, 197, 94, 0.0)");
+
+      const pinkGrad = ctx.createLinearGradient(0, 0, 0, 170);
+      pinkGrad.addColorStop(0, "rgba(236, 72, 153, 0.35)");
+      pinkGrad.addColorStop(1, "rgba(236, 72, 153, 0.0)");
+
+      if (timelineChartInstance) timelineChartInstance.destroy();
+      timelineChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Events",
+              data: eventData,
+              borderColor: "#22c55e",
+              backgroundColor: greenGrad,
+              borderWidth: 2,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 2.5,
+              pointBackgroundColor: "#22c55e"
+            },
+            {
+              label: "Alerts",
+              data: alertData,
+              borderColor: "#ec4899",
+              backgroundColor: pinkGrad,
+              borderWidth: 2,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 2.5,
+              pointBackgroundColor: "#ec4899"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              grid: { color: "rgba(51, 65, 85, 0.25)" },
+              ticks: { color: "#94a3b8", font: { size: 10, family: "monospace" } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "rgba(51, 65, 85, 0.25)" },
+              ticks: { color: "#94a3b8", precision: 0, font: { size: 10, family: "monospace" } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderVectorChart(alerts) {
+      const ctx = document.getElementById("vectorChart").getContext("2d");
+      const vectors = ["SQL Injection", "SSH Brute Force", "Credential Stuffing", "Directory Traversal"];
+      const counts = vectors.map(v => alerts.filter(a => a.rule_name === v).length);
+      const hasData = counts.some(c => c > 0);
+
+      if (vectorChartInstance) vectorChartInstance.destroy();
+      vectorChartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: hasData ? ["SQLi", "SSH Brute", "Cred Stuffing", "Traversal"] : ["No Data"],
+          datasets: [{
+            data: hasData ? counts : [1],
+            backgroundColor: hasData
+              ? ["#ef4444", "#ec4899", "#f59e0b", "#22c55e"]
+              : ["rgba(51, 65, 85, 0.5)"],
+            borderColor: "#111827",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "66%",
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                color: "#cbd5e1",
+                boxWidth: 8,
+                padding: 8,
+                font: { size: 10 }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderTopSources(alerts) {
+      const container = document.getElementById("topSourcesList");
+      const byIp = new Map();
+      for (const a of alerts) {
+        const existing = byIp.get(a.source_ip);
+        const score = Number(a.abuse_score) || 0;
+        const events = Number(a.event_count) || 0;
+        if (!existing) {
+          byIp.set(a.source_ip, { ip: a.source_ip, country: a.country || "UNKNOWN", score, events });
+        } else {
+          existing.score = Math.max(existing.score, score);
+          existing.events += events;
+        }
+      }
+
+      const top = Array.from(byIp.values())
+        .sort((a, b) => (b.score - a.score) || (b.events - a.events))
+        .slice(0, 5);
+
+      if (!top.length) {
+        container.innerHTML = `<div class="text-xs text-slate-500 py-8 text-center">No threat sources recorded yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = top.map(item => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-[11px] mono">
+            <span class="text-slate-100 truncate">
+              ${escapeHtml(item.ip)}
+              <span class="text-slate-400">(${escapeHtml(item.country)})</span>
+            </span>
+            <span class="${item.score >= 50 ? "text-[#ec4899]" : "text-[#22c55e]"} font-semibold">${item.score}%</span>
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-[#090d16] overflow-hidden border border-slate-800">
+            <div class="h-full ${getAbuseBarColor(item.score)} transition-all duration-300" style="width: ${Math.min(100, Math.max(4, item.score))}%"></div>
+          </div>
+        </div>
+      `).join("");
     }
 
     function getFilteredAlerts() {
@@ -243,7 +559,8 @@
         if (sev && a.severity !== sev) return false;
         if (st && a.status !== st) return false;
         if (q) {
-          const hay = `${a.source_ip} ${a.rule_name} ${a.summary || ""}`.toLowerCase();
+          const mitre = getMitreInfo(a.rule_name);
+          const hay = `${a.source_ip} ${a.rule_name} ${mitre.id} ${mitre.name} ${a.summary || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -263,28 +580,43 @@
       }
       empty.classList.add("hidden");
 
-      tbody.innerHTML = filtered.map(a => `
-        <tr data-id="${a.id}" class="hover:bg-slate-800/40 cursor-pointer transition">
-          <td class="py-2.5 px-3 whitespace-nowrap">
+      tbody.innerHTML = filtered.map(a => {
+        const mitre = getMitreInfo(a.rule_name);
+        const score = Number(a.abuse_score) || 0;
+        const isHighlighted = highlightedAlertIds.has(a.id);
+        return `
+        <tr data-id="${a.id}" class="hover:bg-slate-800/45 cursor-pointer transition ${isHighlighted ? "row-new-pulse" : ""}">
+          <td class="py-2.5 px-2.5 whitespace-nowrap">
             <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${severityStyles[a.severity] || severityStyles.LOW}">${escapeHtml(a.severity)}</span>
           </td>
-          <td class="py-2.5 px-3 font-medium text-white whitespace-nowrap">${escapeHtml(a.rule_name)}</td>
-          <td class="py-2.5 px-3 mono whitespace-nowrap">
-            <span class="text-slate-100">${escapeHtml(a.source_ip)}</span>
-            ${a.country && a.country !== "UNKNOWN" ? `<span class="ml-1 text-[10px] text-slate-400">(${escapeHtml(a.country)})</span>` : ""}
+          <td class="py-2.5 px-2.5 whitespace-nowrap">
+            <div class="font-medium text-white">${escapeHtml(a.rule_name)}</div>
+            <div class="text-[10px] text-slate-400 mono mt-0.5">${escapeHtml(mitre.id)} &middot; ${escapeHtml(mitre.name)}</div>
           </td>
-          <td class="py-2.5 px-3 text-right mono text-slate-200">${a.event_count}</td>
-          <td class="py-2.5 px-3 text-slate-400 whitespace-nowrap mono">${escapeHtml(formatTime(a.created_at))}</td>
-          <td class="py-2.5 px-3 text-slate-300 max-w-xs truncate" title="${escapeHtml(a.summary)}">${escapeHtml(a.summary)}</td>
-          <td class="py-2.5 px-3 whitespace-nowrap">
+          <td class="py-2.5 px-2.5 mono whitespace-nowrap">
+            <div class="flex items-center gap-2">
+              <span class="text-slate-100">${escapeHtml(a.source_ip)}</span>
+              ${a.country && a.country !== "UNKNOWN" ? `<span class="text-[10px] text-slate-400">(${escapeHtml(a.country)})</span>` : ""}
+              <div class="flex items-center gap-1.5 ml-1" title="AbuseIPDB Score: ${score}%">
+                <div class="w-12 h-1.5 rounded-full bg-[#090d16] border border-slate-800 overflow-hidden">
+                  <div class="h-full ${getAbuseBarColor(score)}" style="width: ${Math.min(100, Math.max(4, score))}%"></div>
+                </div>
+                <span class="text-[10px] text-slate-400">${score}%</span>
+              </div>
+            </div>
+          </td>
+          <td class="py-2.5 px-2.5 text-right mono text-slate-200">${a.event_count}</td>
+          <td class="py-2.5 px-2.5 text-slate-400 whitespace-nowrap mono">${escapeHtml(formatTime(a.created_at))}</td>
+          <td class="py-2.5 px-2.5 text-slate-300 max-w-[220px] truncate" title="${escapeHtml(a.summary)}">${escapeHtml(a.summary)}</td>
+          <td class="py-2.5 px-2.5 whitespace-nowrap">
             <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${statusStyles[a.status] || statusStyles.Open}">${escapeHtml(a.status)}</span>
           </td>
-          <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" onclick="event.stopPropagation()">
+          <td class="py-2.5 px-2.5 text-right whitespace-nowrap space-x-1" onclick="event.stopPropagation()">
             <button onclick="triageAlert(${a.id}, 'True Positive')" class="px-2 py-1 rounded text-[11px] font-medium bg-emerald-500/15 hover:bg-emerald-500/30 text-[#22c55e] border border-emerald-500/30 transition">TP</button>
             <button onclick="triageAlert(${a.id}, 'False Positive')" class="px-2 py-1 rounded text-[11px] font-medium bg-slate-700/40 hover:bg-slate-700/70 text-slate-300 border border-slate-600 transition">FP</button>
           </td>
         </tr>
-      `).join("");
+      `}).join("");
 
       tbody.querySelectorAll("tr[data-id]").forEach(row => {
         row.addEventListener("click", () => openDrawer(Number(row.dataset.id)));
@@ -295,12 +627,14 @@
       const alert = allAlerts.find(a => a.id === id);
       if (!alert) return;
       activeAlertId = id;
+      const mitre = getMitreInfo(alert.rule_name);
 
       const sevEl = document.getElementById("drawerSeverity");
       sevEl.textContent = alert.severity;
       sevEl.className = `px-2 py-0.5 rounded text-[10px] font-bold uppercase ${severityStyles[alert.severity] || severityStyles.LOW}`;
 
       document.getElementById("drawerRule").textContent = alert.rule_name;
+      document.getElementById("drawerMitreBadge").textContent = `${mitre.id} · ${mitre.tactic}`;
       document.getElementById("drawerMeta").textContent = `Alert #${alert.id} • ${formatTime(alert.created_at)} • ${alert.event_count} events`;
       document.getElementById("drawerIp").textContent = `${alert.source_ip}${alert.country ? ` (${alert.country})` : ""}`;
       document.getElementById("drawerAbuse").textContent = `${alert.abuse_score ?? 0}%`;
@@ -309,9 +643,13 @@
       statusEl.textContent = alert.status;
       statusEl.className = `text-xs font-semibold mt-0.5 ${alert.status === "Open" ? "text-[#ec4899]" : "text-[#22c55e]"}`;
 
+      document.getElementById("drawerBlockRule").textContent = `iptables -A INPUT -s ${alert.source_ip} -j DROP`;
       document.getElementById("drawerSummary").textContent = alert.summary || "No summary available.";
       const logs = Array.isArray(alert.sample_logs) ? alert.sample_logs : [];
       document.getElementById("drawerLogs").textContent = logs.length ? logs.join("\n") : "No sample logs recorded.";
+
+      const notesEl = document.getElementById("drawerNotes");
+      notesEl.value = localStorage.getItem(`siem_triage_notes_${id}`) || "";
 
       document.getElementById("drawerBackdrop").classList.remove("hidden");
       document.getElementById("drawer").classList.remove("translate-x-full");
@@ -329,6 +667,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         allAlerts = await res.json();
         updateKPIs(allAlerts);
+        renderTelemetry(allAlerts);
         renderTable();
         if (activeAlertId !== null) openDrawer(activeAlertId);
       } catch (err) {
@@ -348,6 +687,7 @@
         const idx = allAlerts.findIndex(a => a.id === id);
         if (idx !== -1) allAlerts[idx] = updated;
         updateKPIs(allAlerts);
+        renderTelemetry(allAlerts);
         renderTable();
         if (activeAlertId === id) openDrawer(id);
         showToast(`Alert #${id} marked as ${status}`);
@@ -365,6 +705,27 @@
         await fetchAlerts();
       } catch (err) {
         showToast(`Ingestion failed: ${err.message}`, true);
+      }
+    }
+
+    async function simulateAttack() {
+      const btn = document.getElementById("simulateBtn");
+      const label = document.getElementById("simulateBtnLabel");
+      btn.disabled = true;
+      label.textContent = "Injecting...";
+      try {
+        const res = await fetch("/simulate", { method: "POST" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        highlightedAlertIds = new Set((data.alerts || []).map(a => a.id));
+        showToast(`Simulated ${data.attack_type}: ${data.ingested} events • ${data.alerts_created} new alert(s)`);
+        await fetchAlerts();
+        setTimeout(() => highlightedAlertIds.clear(), 2600);
+      } catch (err) {
+        showToast(`Simulation failed: ${err.message}`, true);
+      } finally {
+        btn.disabled = false;
+        label.textContent = "Simulate Attack";
       }
     }
 
@@ -386,7 +747,17 @@
       }
     });
 
+    document.getElementById("drawerNotes").addEventListener("input", (e) => {
+      if (activeAlertId === null) return;
+      localStorage.setItem(`siem_triage_notes_${activeAlertId}`, e.target.value);
+      const badge = document.getElementById("notesSavedBadge");
+      badge.classList.remove("opacity-0");
+      clearTimeout(badge._timer);
+      badge._timer = setTimeout(() => badge.classList.add("opacity-0"), 1400);
+    });
+
     document.getElementById("ingestSampleBtn").addEventListener("click", ingestSamples);
+    document.getElementById("simulateBtn").addEventListener("click", simulateAttack);
     document.getElementById("refreshBtn").addEventListener("click", fetchAlerts);
     document.getElementById("searchInput").addEventListener("input", renderTable);
     document.getElementById("severityFilter").addEventListener("change", renderTable);
@@ -400,7 +771,14 @@
       await navigator.clipboard.writeText(text);
       showToast("Sample logs copied to clipboard");
     });
+    document.getElementById("copyBlockRuleBtn").addEventListener("click", async () => {
+      const rule = document.getElementById("drawerBlockRule").textContent;
+      await navigator.clipboard.writeText(rule);
+      showToast(`Copied firewall rule: ${rule}`);
+    });
 
+    updateUtcClock();
+    setInterval(updateUtcClock, 1000);
     fetchAlerts();
   </script>
 </body>
